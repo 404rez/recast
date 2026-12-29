@@ -471,6 +471,7 @@ function genericPrintNoParens(
     case "FunctionDeclaration":
     case "FunctionExpression":
     case "TSDeclareFunction":
+    case "TSEmptyBodyFunctionExpression":
       if (n.declare) {
         parts.push("declare ");
       }
@@ -542,6 +543,7 @@ function genericPrintNoParens(
     }
 
     case "MethodDefinition":
+    case "TSAbstractMethodDefinition":
       return printMethod(path, options, print);
 
     case "YieldExpression":
@@ -1031,6 +1033,9 @@ function genericPrintNoParens(
 
     case "PrivateName":
       return concat(["#", path.call(print, "id")]);
+
+    case "PrivateIdentifier": // ESTree
+      return fromString("#" + n.name, options);
 
     case "Decorator":
       return concat(["@", path.call(print, "expression")]);
@@ -1664,9 +1669,13 @@ function genericPrintNoParens(
     case "ClassProperty":
     case "ClassPrivateProperty":
     case "ClassAccessorProperty":
+    case "PropertyDefinition": // ESTree
+    case "AccessorProperty":
+    case "TSAbstractPropertyDefinition":
+    case "TSAbstractAccessorProperty":
       parts.push(...printClassMemberModifiers(n));
 
-      if (n.type === "ClassAccessorProperty") {
+      if (n.type.endsWith("AccessorProperty")) {
         parts.push("accessor ");
       }
 
@@ -3286,7 +3295,8 @@ function printClassMemberModifiers(node: any): string[] {
     parts.push("static ");
   }
 
-  if (node.abstract) {
+  // typescript-eslint has separate types for abstract members.
+  if (node.abstract || node.type.startsWith("TSAbstract")) {
     parts.push("abstract ");
   }
 
@@ -3311,7 +3321,10 @@ function printMethod(
   const parts = [];
 
   let nodeValue = node.value;
-  if (!namedTypes.FunctionExpression.check(nodeValue)) {
+  if (
+    !namedTypes.FunctionExpression.check(nodeValue) &&
+    nodeValue?.type !== "TSEmptyBodyFunctionExpression"
+  ) {
     nodeValue = node;
   }
 
